@@ -1,0 +1,364 @@
+% Compile with latexmk -pdf main_revised.tex (Biber is required).
+% Keep references.bib and the images/ directory beside this file.
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=17mm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,booktabs,multirow}
+\usepackage{graphicx,tikz,caption,fancyhdr}
+\IfFileExists{balance.sty}{\usepackage{balance}}{\newcommand{\balance}{}}
+\usepackage[backend=biber,style=authoryear,sorting=nyt,
+  maxcitenames=2,maxbibnames=99,giveninits=true,uniquename=init,doi=true,isbn=false,url=false]{biblatex}
+\addbibresource{references.bib}
+% Number the reference list only; retain author--year citations in the text.
+\newcounter{reportref}
+\defbibenvironment{bibliography}
+  {\list{\mkbibbrackets{\arabic{reportref}}}{%
+    \usecounter{reportref}\setlength{\labelwidth}{1.8em}%
+    \setlength{\labelsep}{0.5em}\setlength{\leftmargin}{2.3em}%
+    \setlength{\itemsep}{0.25\baselineskip}\setlength{\parsep}{0pt}}}
+  {\endlist}{\item}
+\renewcommand*{\bibfont}{\small}
+\usepackage[hidelinks]{hyperref}
+\setlength{\columnsep}{7mm}
+\setlength{\textfloatsep}{10pt plus 3pt minus 3pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 3pt minus 3pt}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small STAT 664}
+\fancyhead[R]{\small Structural Inference over Regression Function Families}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\raggedbottom
+\newcommand{\ind}{\mathbf{1}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator{\Var}{Var}
+\definecolor{nullgreen}{HTML}{287B45}
+\definecolor{familyblue}{HTML}{245B91}
+\title{Beyond Kink Detection:\\Structural Inference over Regression Function Families}
+\author{Feng Gu, Shutong Yang, Yihao Wang\\STAT 664}
+\date{}
+\hypersetup{pdftitle={Beyond Kink Detection: Structural Inference over Regression Function Families},pdfauthor={Feng Gu, Shutong Yang, Yihao Wang}}
+
+\begin{document}
+\twocolumn[{%
+\maketitle
+\begin{abstract}
+A departure from affinity need not be a kink, and affinity need not be the null structure. We reformulate regression kink detection as a particular case of testing function-family membership, emphasizing how the ambient family determines the interpretation of rejection. Using adaptations of ART and the multi-kink rank-score test in conditional quantile regression, we examine validity, detectability and specificity. Simulations under a common affine null show that sensitivity to genuine kinks does not establish kink-specificity. Expanding the null to piecewise-linearity further illustrates the role of structural separation in statistical distinguishability. The formulation extends to conditional means and other regression targets, treating structural adequacy as a question of statistical inference rather than a predetermined modeling choice. The empirical findings concern the investigated mechanisms; general validity remains an open question.
+\end{abstract}
+\par\smallskip
+\noindent\textbf{Keywords}\quad Structural inference; quantile regression kinks; hypotheses testing.
+\par\medskip
+}]
+
+\section{Introduction}
+Regression kink detection concerns the structure of an underlying regression function. A kink is an interior point where a continuous function has unequal finite one-sided derivatives; its location is a breakpoint. We use \emph{kink} for the slope-change effect and reserve \emph{changepoint} for changes across ordered observations, as in the original ART framework.
+
+Let $m^\star$ denote a conditional regression target, such as a mean or quantile. Given an ambient family $\mathcal F$ and a prescribed structural family $\mathcal H\subseteq\mathcal F$, we formulate structural inference as
+\begin{equation}
+ H_0:m^\star\in\mathcal H\quad\text{vs.}\quad
+ H_1:m^\star\in\mathcal F\setminus\mathcal H.
+ \label{eq:general-hypothesis}
+\end{equation}
+For our experiments, $\mathcal X=[0,1]$ and $\mathcal F=C(\mathcal X)$, the real-valued continuous functions on $\mathcal X$. Define the affine and continuous piecewise-linear families by
+\begin{equation}
+\begin{aligned}
+\mathcal A&=\{f:f(x)=a+bx\},\\
+\mathcal F_K&=\left\{f:f(x)=a+bx+
+ \sum_{j=1}^K\delta_j(x-\kappa_j)_+\right\},
+\end{aligned}
+\label{eq:families}
+\end{equation}
+where $(u)_+=\max(u,0)$, coefficients are real, and $0<\kappa_1<\cdots<\kappa_K<1$. Zero coefficients are allowed, so $K$ is an upper bound on the number of genuine kinks and $\mathcal A=\mathcal F_0\subsetneq\mathcal F_K\subsetneq\mathcal F$ for $K\ge1$. The smooth nonlinear family $\mathcal S=C^1(\mathcal X)\setminus\mathcal A$ is a subset of $\mathcal F\setminus\mathcal F_K$, not its entirety.
+
+Conventional regression kink studies work within piecewise-linear models \parencite{hansen2017kink,zhong2022multikink,wan2023multikink}. Within $\mathcal F_K$, the absence of kinks is equivalent to affinity, but this equivalence fails in a broader family containing smooth nonlinear functions. Rejecting affinity then provides evidence against $\mathcal A$, not evidence sufficient to identify $\mathcal F_K\setminus\mathcal A$.
+
+We examine this distinction under an affine null in Section~2 and subsequently enlarge the null to piecewise-linearity in Section~3. Our simulations use conditional quantile regression as a representative setting; the hypothesis formulation itself is not tied to a particular regression target or testing method.
+
+\section{Structural Inference under an Affine Null}
+We assess three properties: validity under affine structures, detectability under genuine kink alternatives, and kink-specificity under smooth nonlinear alternatives (Figure~\ref{fig:affine-null}).
+
+\begin{figure}[!ht]
+\centering
+% Editable mathematical diagram; H1 includes the entire region outside A.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+ \draw[rounded corners=4pt,thick,familyblue!80!black,fill=blue!2] (0,0) rectangle (8.05,3.05);
+ \node[anchor=west] at (.18,2.78) {$\mathcal F$};
+ \node[anchor=east,font=\footnotesize] at (7.86,2.78) {$H_1$: outside $\mathcal A$};
+ \draw[rounded corners=3pt,thick,familyblue,fill=blue!7] (.18,.28) rectangle (5.22,2.45);
+ \node[anchor=west,font=\footnotesize] at (.35,2.22) {$\mathcal F_K$};
+ \draw[rounded corners=3pt,thick,nullgreen,fill=green!10] (.38,.51) rectangle (2.51,1.94);
+ \node[align=center,text=nullgreen!80!black] at (1.445,1.23) {$H_0:\ m^\star\in\mathcal A$\\\textbf{Validity}};
+ \node[align=center,font=\footnotesize] at (3.85,1.23) {$\mathcal F_K\setminus\mathcal A$\\\textbf{Detectability}};
+ \draw[rounded corners=3pt,dashed,gray!85!black] (5.43,.66) rectangle (7.86,2.02);
+ \node[align=center,font=\footnotesize] at (6.645,1.34) {$\mathcal S$\\\textbf{Specificity}};
+ \node[font=\scriptsize] at (6.64,.38) {Other alternatives};
+\end{tikzpicture}
+\caption{Affine-null inference: genuine kinks and smooth nonlinear functions are distinct alternatives. The latter are a selected subset outside $\mathcal F_K$.}
+\label{fig:affine-null}
+\end{figure}
+
+\subsection{Data-Generating Process}
+Let $P_\theta$ denote the joint law of $(X,Y)$, specified by the location-scale model
+\begin{equation}
+ Y=m^\star(X)+\sigma(X)\epsilon,\quad
+ X\sim F_X,\quad \epsilon\sim F_\epsilon,\quad \epsilon\perp X,
+ \label{eq:dgp}
+\end{equation}
+where $\sigma(x)>0$ and $\theta$ indexes the structural function and distributions. If $F_\epsilon$ is continuous and strictly increasing near zero, $F_\epsilon(0)=\tau$ implies $Q_\tau(Y\mid X=x)=m^\star(x)$.\footnote{With integrable noise and $E(\epsilon)=0$, the same model instead gives $E(Y\mid X=x)=m^\star(x)$.}
+Following the heavy-tailed noise setting of \textcite{cui2026art}, we use quantile-centered, standardized Student noise:
+\begin{equation}
+ T\sim t_4,\qquad \epsilon=\frac{T-F_{t_4}^{-1}(\tau)}{\sqrt{2}},
+ \qquad \tau=0.8.
+\end{equation}
+Thus $F_\epsilon(0)=\tau$ and $\Var(\epsilon)=1$. The conditional noise variance is $\sigma^2(x)$.
+
+\subsection{Structural Scenarios and Dataset Collections}
+\textbf{Structural specification.} Let $s\in\{0,1,2\}$ index the true structural functions in $\mathcal A$, $\mathcal F_K\setminus\mathcal A$ and $\mathcal S$, respectively. For the simulation we choose $K=1$ and initial shapes
+\begin{equation}
+ \widetilde m_0(x)=x,\quad
+ \widetilde m_1(x)=|x-0.5|,\quad
+ \widetilde m_2(x)=(x-0.5)^2.
+\end{equation}
+\textbf{Signal calibration.} To distinguish structural differences from signal strength, define the ordinary and structural signal-to-noise ratios (SNR and SSNR):
+\begin{equation}
+ \mathrm{SNR}(m^\star)=\frac{\Var(m^\star(X))}{E[\sigma^2(X)]},
+ \label{eq:snr}
+\end{equation}
+\begin{equation}
+ \mathrm{SSNR}_{\mathcal H}(m^\star)=
+ \frac{\inf_{f\in\mathcal H} E[(m^\star(X)-f(X))^2]}{E[\sigma^2(X)]}.
+ \label{eq:ssnr}
+\end{equation}
+SSNR measures population squared separation from the null family, not the empirical check loss used in fitting. Both ratios use average conditional noise variance $E[\Var(Y\mid X)]$, not necessarily the marginal variance of $\sigma(X)\epsilon$.
+
+For predictor distribution $F_{X,p}$, write $E_p$ and $\Var_p$ for its expectation and variance. We center and rescale:
+\begin{equation}
+ m_{s,p}^\star(x)=a_{s,p}\bigl(\widetilde m_s(x)-E_p[\widetilde m_s(X)]\bigr),
+\end{equation}
+where $a_{s,p}>0$ ensures $\Var_p(m_{0,p}^\star(X))=1$ and $\mathrm{SSNR}_{\mathcal A}(m_{s,p}^\star)=0.25$ for $s=1,2$. This preserves membership in each structural family. For these symmetric non-affine shapes and sampling distributions, the best affine population approximation is constant, so their ordinary SNRs also equal $0.25$. Matching SSNR controls separation, not necessarily statistical difficulty.
+
+\textbf{Predictor and noise settings.} The predictor distributions are
+\begin{equation}
+\begin{aligned}
+ F_{X,0}:&\quad X\sim U(0,1),\\
+ F_{X,1}:&\quad X\sim N(0.5,0.25^2)\mid 0<X<1.
+\end{aligned}
+\end{equation}
+With $h=0$ (homoskedastic) or $h=1$ (heteroskedastic), set
+\begin{equation}
+ \sigma_{0,p}(x)=1,\qquad
+ \sigma_{1,p}(x)=\frac{2-1.5x}{\sqrt{E_p[(2-1.5X)^2]}}.
+ \label{eq:scale}
+\end{equation}
+Both satisfy $E_p[\sigma_{h,p}^2(X)]=1$, while the latter has a conditional variance ratio of $16:1$ between the endpoints. Thus the average conditional noise variance and the true function are unchanged across $h$ for a fixed $p$.
+
+\textbf{Dataset collections.} Equation~\eqref{eq:dgp} now uses $m_{s,p}^\star,\sigma_{h,p}$ and $F_{X,p}$, defining $P_{\theta_{s,p,h}}$. For each configuration $(s,p,h,n)$, $p,h\in\{0,1\}$, $n\in\{30,60\}$, generate $B=1000$ independent datasets:
+\begin{equation}
+ D_{n,s,p,h}^{(b)}\sim P_{\theta_{s,p,h}}^{\otimes n},\quad b=1,\ldots,B.
+\end{equation}
+Each realization $d_{n,s,p,h}^{(b)}\in\mathbb R^{n\times2}$ contains paired observations $(x_i,y_i)$. The ordered tuple of these datasets is $\mathcal C_{s,p,h,n}\in\mathbb R^{B\times n\times2}$.\footnote{Vector-valued predictors and responses yield datasets in $\mathbb R^{n\times(p_x+p_y)}$; the regression target must be defined accordingly.} We suppress fixed configuration indices when unambiguous, e.g., $\mathcal C_s$. The 24 configurations yield 24,000 evaluation datasets. Representative realizations appear in Appendix~\ref{app:synthetic-data}, Figures~\ref{fig:synthetic-homo} and~\ref{fig:synthetic-hetero}.
+
+\subsection{Hypotheses, Testing Methods and Evaluation}
+We specialize Equation~\eqref{eq:general-hypothesis} to $\mathcal H=\mathcal A$. The alternative decomposes as
+\begin{equation}
+ \mathcal F\setminus\mathcal A=
+ (\mathcal F_K\setminus\mathcal A)\;\dot\cup\;
+ (\mathcal F\setminus\mathcal F_K).
+\end{equation}
+Our smooth alternatives lie in the second region. To evaluate this hypothesis, we adapt two testing frameworks: the partial-subgradient rank-score test of \textcite{zhong2022multikink} with KKT-consistent scores (MK-KKT), and ART of \textcite{cui2026art}, originally designed for changepoint analysis, with predictor ordering and signed-residual scores (ART-R). Alternative configurations on the same datasets appear in Appendix~\ref{app:score-configurations}.
+
+\textbf{Common reference fit.} For each realized dataset $d_n$, both adapted procedures construct scores from a fitted conditional quantile function within the prescribed family:
+\begin{equation}
+ \widehat m_{\mathcal H}\in\argmin_{m\in\mathcal H}
+ \sum_{i=1}^n\rho_\tau(y_i-m(x_i)),
+ \label{eq:reference-fit}
+\end{equation}
+where $\rho_\tau(u)=u(\tau-\ind\{u<0\})$. Here $\mathcal H=\mathcal A$. The original ART permutation guarantee does not follow for predictor-ordered fitted scores; calibration is instead DGP-specific. For each $(p,h,n)$, we use $M=2000$ independent affine-null calibration datasets and $\alpha=0.05$ for both statistics (Appendix~\ref{app:testing-methods}).
+
+For fixed configuration and method $j$, the empirical rejection frequency is
+\begin{equation}
+ \widehat r_s^{(j)}=\frac1B\sum_{b=1}^B
+ \phi_{\alpha,j}(d_{n,s}^{(b)}),
+ \label{eq:rejection-rate}
+\end{equation}
+where $\phi_{\alpha,j}$ is the rejection indicator (including tie-breaking randomness when relevant). Validity is assessed by Type I error over $\mathcal C_0$; detectability by power over $\mathcal C_1$; and kink-specificity by low rejection over $\mathcal C_2$ alongside high detectability. Rejection under $\mathcal S$ is not a Type I error for the affine null; it is misleading only if interpreted as establishing kink existence.
+
+\begin{table*}[!t]
+ \centering\small\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.08}
+ \caption{Rejection frequencies (\%) under the affine null: signed-residual ART (ART-R) and KKT-consistent MK (MK-KKT), with $B=1000$.}
+ \label{tab:structural-results}
+ \begin{tabular}{lcrrrrrrrr}
+ \toprule
+ &&\multicolumn{4}{c}{Uniform ($p=0$)}&\multicolumn{4}{c}{Truncated normal ($p=1$)}\\
+ \cmidrule(lr){3-6}\cmidrule(lr){7-10}
+ &&\multicolumn{2}{c}{Homo. ($h=0$)}&\multicolumn{2}{c}{Hetero. ($h=1$)}&\multicolumn{2}{c}{Homo. ($h=0$)}&\multicolumn{2}{c}{Hetero. ($h=1$)}\\
+ \cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+ $m_s^\star$ structure & $n$ &ART-R&MK-KKT&ART-R&MK-KKT&ART-R&MK-KKT&ART-R&MK-KKT\\
+ \midrule
+ \multirow{2}{*}{Affine $\mathcal A$}&30&4.6&5.9&5.5&5.6&5.3&3.7&4.1&4.7\\
+ &60&4.8&4.5&5.0&4.1&5.2&5.3&5.1&5.1\\
+ \midrule
+ \multirow{2}{*}{Piecewise $\mathcal F_1\setminus\mathcal A$}&30&47.3&42.4&43.1&48.6&39.0&51.2&34.4&50.6\\
+ &60&80.2&75.8&77.0&80.4&73.9&82.7&71.1&82.5\\
+ \midrule
+ \multirow{2}{*}{Smooth $\mathcal S$}&30&39.8&50.8&33.5&52.4&29.6&55.4&21.1&54.1\\
+ &60&73.4&79.5&65.4&85.9&62.3&85.2&52.0&85.0\\
+ \bottomrule
+ \end{tabular}
+\end{table*}
+
+Table~\ref{tab:structural-results} shows approximately nominal null rejection under the prescribed affine DGPs. Detectability increases with sample size for both statistics. MK-KKT has higher genuine-kink rejection under truncated normal sampling, whereas ART-R has higher rejection under homoskedastic uniform sampling. Across all settings ART-R rejects the kink alternative more frequently than the quadratic alternative; MK-KKT exhibits the reverse pattern. Nevertheless, both reject smooth nonlinear structures substantially, despite matched SSNR and the absence of genuine kinks. The results suggest limited kink-specificity for these adaptations, rather than general superiority of either method. Rejecting affinity does not identify a piecewise-linear alternative, motivating the expanded null.
+
+\section{Structural Inference under an Expanded Null}
+\label{sec:expanded-null}
+The preceding investigation fixes affinity as the null. We now ask whether a continuous piecewise-linear representation is itself adequate, rather than presupposing it after rejecting affinity.
+
+\subsection{Expansion of the Null and Adaptation of ART}
+Following $\mathcal A\subsetneq\mathcal F_K\subsetneq\mathcal F$, set $\mathcal H=\mathcal F_K$ in Equation~\eqref{eq:general-hypothesis}:
+\begin{equation}
+ H_0:m^\star\in\mathcal F_K\quad\text{vs.}\quad
+ H_1:m^\star\in\mathcal F\setminus\mathcal F_K.
+\end{equation}
+Figure~\ref{fig:expanded-null} illustrates the new inference objective. Both affine and genuine kink structures now lie within the null.
+\begin{figure}[!ht]
+ \centering
+ \includegraphics[width=0.92\linewidth]{images/sec3Ideas.png}
+ \caption{Expanded null: validity within $\mathcal F_K$ and detectability outside it.}
+ \label{fig:expanded-null}
+\end{figure}
+Kink-specific tests such as MK require reformulation to assess piecewise-linearity. In contrast, ART separates score construction from rank aggregation. Replacing $\mathcal A$ by $\mathcal F_K$ in Equation~\eqref{eq:reference-fit} changes the reference fit, while retaining signed-residual scoring and multiscale rank aggregation. Calibration must be reconsidered under the expanded composite null. This provides a potential route to family-dependent structural inference, not an automatic validity guarantee.
+
+\subsection{Experimental Design and Evaluation}
+We retain Equation~\eqref{eq:dgp}, the same noise distribution and Equation~\eqref{eq:scale}, with $p=0$. Unlike Section~2, which matches SSNR relative to affinity, here we match ordinary SNR to study different separations from $\mathcal F_1$.
+
+\textbf{Structural scenarios.} With $K=1$, choose
+\begin{equation}
+ \begin{gathered}
+ \widetilde m_1(x)=|x-0.5|,\quad
+ \widetilde m_{2a}(x)=(x-0.5)^2,\\
+ \widetilde m_{2b}(x)=\cos(4\pi x).
+ \end{gathered}
+\end{equation}
+Using the centering and scaling of Section~2, all three main curves satisfy $\Var(m_s^\star(X))=0.25$ and $E[\sigma^2(X)]=1$. Applying Equation~\eqref{eq:ssnr} gives approximate population SSNRs relative to the unrestricted one-kink family of $0$ (kink), $0.0156$ (quadratic) and $0.1995$ (oscillatory). The last two are smooth alternatives with equal SNR but different separation from the null.
+
+\begin{figure*}[!t]
+ \centering
+ \includegraphics[width=0.84\textwidth]{images/sec3SyntheData.png}
+ \caption{Illustrative homoskedastic datasets ($n=150$, $\tau=0.8$, SNR $=0.25$). Solid curves are true quantiles; dashed curves are fitted grid-constrained null functions.}
+ \label{fig:expanded-null-samples}
+\end{figure*}
+
+\textbf{Testing and calibration.} We fit over the numerical family $\mathcal F_{1,\Gamma}\subseteq\mathcal F_1$, restricting kink locations to $\Gamma=\{0.1,0.2,\ldots,0.9\}$ and allowing the affine fit. The grid-constrained SSNR of the oscillatory alternative is approximately $0.2019$; the other two are unchanged to four decimals. For each scenario, $h\in\{0,1\}$ and $n\in\{60,150\}$, generate $B=200$ evaluation datasets. For each $(h,n)$, calibration uses $M=250$ datasets from each of three null mechanisms: affine, central kink ($\kappa=0.5$), and off-center kink ($\kappa=0.3$). The affine function has unit variance; the two kink shapes are $|x-\kappa|$ centered and scaled to variance $0.25$. The maximum of their three estimated critical values defines the cutoff at $\alpha=0.05$.
+
+\begin{table}[!ht]
+ \centering\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.08}
+ \caption{ART-R rejection frequencies (\%) under the expanded null, $B=200$.}
+ \label{tab:expanded-null-results}
+ \begin{tabular}{lcrr}
+ \toprule
+ Structure & $n$ & Homo. & Hetero.\\
+ \midrule
+ \multirow{2}{*}{Piecewise ($m_1^\star$)}&60&4.5&3.0\\
+ &150&4.0&3.0\\
+ \midrule
+ \multirow{2}{*}{Quadratic ($m_{2a}^\star$)}&60&5.0&3.0\\
+ &150&11.5&4.0\\
+ \midrule
+ \multirow{2}{*}{Oscillatory ($m_{2b}^\star$)}&60&41.5&29.5\\
+ &150&95.0&65.5\\
+ \bottomrule
+ \end{tabular}
+\end{table}
+
+\textbf{Results.} Table~\ref{tab:expanded-null-results} indicates approximately nominal or conservative rejection under the investigated nulls; supplementary affine and off-center kink evaluation yields $1.5\%$--$3.5\%$. At $n=150$, rejection of the oscillatory alternative reaches $95.0\%$ and $65.5\%$, in contrast to $11.5\%$ and $4.0\%$ for the quadratic. Figure~\ref{fig:expanded-null-samples} illustrates the difference in approximation difficulty. The results are consistent with different SSNRs but also reflect different function geometry. Monte Carlo uncertainty is non-negligible: near a $5\%$ rejection rate the binomial standard error is about $0.7$ percentage points in Section~2 and $1.5$ in Section~3, conditional on the calibration cutoffs.
+
+Structural distinction therefore need not imply statistical distinguishability. The grid fit and calibration over selected null mechanisms do not establish uniform validity over $\mathcal F_1$, including off-grid kink locations. The experiment investigates a new hypothesis, not an error-controlled sequential model-selection rule.
+
+\section{Conclusion}
+Regression kink detection is a particular case of function-family membership testing. The ambient family determines the admissible alternatives and therefore the interpretation of rejection. Beyond the usual piecewise-linear working family, validity and detectability alone do not establish kink-specificity; rejecting affinity need not justify a piecewise-linear representation. Expanding the null shows that even structurally distinct alternatives may be hard to distinguish from it in finite samples, depending on their separation and geometry.
+
+The adapted ART and MK procedures serve as representative instruments rather than defining the scope of the formulation. Equation~\eqref{eq:general-hypothesis} also accommodates mean regression and other regression targets. Its central perspective is to treat structural adequacy as a question of statistical inference. Further work must establish validity under general composite nulls and characterize separation requirements for reliable inference, including error control when testing a sequence of nested families.
+
+\balance
+\section{References}
+\printbibliography[heading=none]
+
+% Full-width appendix: the six-panel visualizations and grouped table
+% remain legible, while the main article uses two columns.
+\onecolumn
+\section{Appendix}
+\subsection{Synthetic Data}
+\label{app:synthetic-data}
+Figures~\ref{fig:synthetic-homo} and~\ref{fig:synthetic-hetero} display illustrative Section~2 realizations with $n=30$. Columns represent affine, piecewise-linear and smooth nonlinear structures; rows represent uniform and truncated normal sampling. The solid curves are the true conditional $0.8$-quantiles, not estimated fits. Conditional noise variance is constant for $h=0$ and decreases with $x$ for $h=1$; its average is one in both settings. Conditional coverage is $0.8$ in the population, not necessarily in every finite sample.
+\begin{figure}[!ht]
+ \centering
+ \includegraphics[width=0.72\textwidth]{images/sec2homoge_n30.png}
+ \caption{Representative homoskedastic datasets.}
+ \label{fig:synthetic-homo}
+\end{figure}
+\begin{figure}[!ht]
+ \centering
+ \includegraphics[width=0.72\textwidth]{images/sec2heteros_n30.png}
+ \caption{Representative heteroskedastic datasets.}
+ \label{fig:synthetic-hetero}
+\end{figure}
+
+\clearpage
+\subsection{Implementation of the Testing Procedures}
+\label{app:testing-methods}
+\textbf{Reference fit.} Equation~\eqref{eq:reference-fit} defines the fitted function for a realized dataset, using $\mathcal H=\mathcal A$ (Section~2) or $\mathcal H=\mathcal F_{1,\Gamma}$ (Section~3). Set $r_i=y_i-\widehat m_{\mathcal H}(x_i)$, treating $|r_i|<10^{-8}$ as zero. Affine fitting enumerates lines through observation pairs and selects the smallest check loss. For the grid family we solve linear-programming quantile fits for each admissible knot and the affine model, choosing the smallest loss (knots outside the observed predictor range add no new fitted functions).
+
+\medskip\noindent\textbf{ART-R and ART-C.} Order the paired observations by increasing $x$; $y_{(i)}$ is the response associated with $x_{(i)}$, not the independently ordered response. Take $S_i=r_{(i)}$ for ART-R, with independent $U_i\sim U(0,1)$ to break ties independently of the data. On an ordered index window $I=(i_1,\ldots,i_\ell)$, $\ell=|I|$, set $R_{i,I}=\sum_{j\in I}\ind\{(S_j,U_j)\preceq_{\mathrm{lex}}(S_i,U_i)\}$. The multiscale rank statistic is
+\begin{equation}
+ T_{\mathrm{ART-R}}=\max_{I\in\mathcal I_n}\ell^{-3/2}\max_{1\le t<\ell}
+ \left|\sum_{j=1}^t\left(R_{i_j,I}-\frac{\ell+1}{2}\right)\right|.
+\end{equation}
+The window lengths are approximately $n\{1/6,1/3,1/2,2/3,1\}$ (rounded, minimum eight), with approximately half-window overlap and the right boundary included. ART-C uses $S_i=\ind\{r_{(i)}\le0\}$ and aggregates the centered binary scores directly, without ranking:
+\begin{equation}
+ T_{\mathrm{ART-C}}=\max_{I\in\mathcal I_n}\max_{1\le t\le\ell}
+ \frac{|\sum_{j=1}^t(S_{i_j}-\tau)|}{\sqrt{\ell\tau(1-\tau)}}.
+\end{equation}
+The original ART exchangeability and permutation guarantees do not automatically hold for these fitted predictor-ordered scores, especially with heteroskedasticity.
+
+\medskip\noindent\textbf{MK-KKT.} The published score of \textcite{zhong2022multikink} is $\psi_\tau(u)=\tau-\ind\{u\le0\}$. For nonzero residuals set $w_i=\psi_\tau(r_i)$; for numerically zero residuals choose $w_i\in[\tau-1,\tau]$ to satisfy the Karush--Kuhn--Tucker stationarity conditions of the affine quantile fit, $\sum_i w_i=0$ and $\sum_i x_iw_i=0$. The zero-residual scores are obtained by solving these linear equations (least squares with feasibility checked to numerical tolerance). Retaining the original kink-direction weights, define
+\begin{equation}
+ T_{\mathrm{MK-KKT}}=\sup_{\kappa\in\Gamma_{\mathrm{MK}}}
+ \left|n^{-1/2}\sum_{i=1}^n w_i(x_i-\kappa)\ind\{x_i\le\kappa\}\right|,
+ \qquad \Gamma_{\mathrm{MK}}=[0.05,0.95].
+\end{equation}
+The supremum is evaluated at the interval endpoints and observed predictors within the interval.
+
+\medskip\noindent\textbf{Calibration.} For method $j$, let $T_{j,(k)}^{(0)}$ denote the $k$-th ordered statistic from $M$ independent null-calibration datasets, refitting each time. At $\alpha=0.05$, use $k=\lceil(M+1)(1-\alpha)\rceil$ and reject when $T_j(d_n)>T_{j,(k)}^{(0)}$ (with a numerical tolerance of $10^{-12}$ for ART-C). Section~2 uses $M=2000$ per configuration; Section~3 uses the largest of three cutoffs ($M=250$ per mechanism). This calibration addresses the specified DGPs, not uniform validity. MK-WB instead directly calls \texttt{MultiKink::KinkTest()} \parencite{wan2023multikinkpackage} (version 0.2.0), with 200 wild-bootstrap replications, \texttt{nid} sparsity estimation and the Hall--Sheather bandwidth, rejecting for reported $p<\alpha$.
+
+\subsection{Alternative Score and Calibration Configurations}
+\label{app:score-configurations}
+ART-C and MK-WB use the same Section~2 evaluation datasets as the main comparison. The latter results are from direct execution of the original R package, rather than its Python reproduction.
+\begin{table}[!ht]
+ \centering\small\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.08}
+ \caption{Rejection frequencies (\%) under the affine null: centered-indicator ART (ART-C) and original MK wild bootstrap (MK-WB), $B=1000$.}
+ \label{tab:alternative-scores}
+ \begin{tabular}{lcrrrrrrrr}
+ \toprule
+ &&\multicolumn{4}{c}{Uniform ($p=0$)}&\multicolumn{4}{c}{Truncated normal ($p=1$)}\\
+ \cmidrule(lr){3-6}\cmidrule(lr){7-10}
+ &&\multicolumn{2}{c}{Homo. ($h=0$)}&\multicolumn{2}{c}{Hetero. ($h=1$)}&\multicolumn{2}{c}{Homo. ($h=0$)}&\multicolumn{2}{c}{Hetero. ($h=1$)}\\
+ \cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+ $m_s^\star$ structure & $n$ &ART-C&MK-WB&ART-C&MK-WB&ART-C&MK-WB&ART-C&MK-WB\\
+ \midrule
+ \multirow{2}{*}{Affine $\mathcal A$}&30&4.9&52.0&6.0&49.9&5.5&44.4&3.6&40.6\\
+ &60&3.2&38.1&2.2&32.4&3.2&30.7&3.2&24.3\\
+ \midrule
+ \multirow{2}{*}{Piecewise $\mathcal F_1\setminus\mathcal A$}&30&0.9&75.2&0.9&78.8&2.2&75.7&1.1&72.9\\
+ &60&11.8&86.9&14.7&87.4&12.3&87.9&13.2&87.8\\
+ \midrule
+ \multirow{2}{*}{Smooth $\mathcal S$}&30&0.9&80.4&1.7&80.9&1.9&78.9&0.6&76.1\\
+ &60&13.6&89.5&19.2&89.3&10.2&89.1&13.0&87.9\\
+ \bottomrule
+ \end{tabular}
+\end{table}
+ART-C has lower detectability than ART-R, consistent with loss of residual-order information and changed aggregation. MK-WB exhibits substantial finite-sample Type I error inflation ($24.3\%$--$52.0\%$); its high alternative rejection does not establish superior level-$\alpha$ power. The differences demonstrate sensitivity to score construction and calibration, whose individual effects cannot be isolated in this MK comparison.
+\end{document}
